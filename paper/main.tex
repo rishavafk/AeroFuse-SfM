@@ -1,0 +1,45 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\title{AeroFuse-SfM: Difficulty-Aware Hybrid Reconstruction for UAV Construction Monitoring}
+\author{\IEEEauthorblockN{Rishav Shah, Ujjawal Kumar, Tanish Jaiswal}
+\IEEEauthorblockA{Department of Computer Science and Engineering | Faculty: Rohit Kumar}}
+\begin{document}
+\maketitle
+\begin{abstract}Structure-from-motion pipelines can be sensitive to blur, redundant views and weak overlap in aerial construction imagery. This paper describes AeroFuse-SfM, an experimental front end that selects frames, adjusts a learned matching score threshold using pair difficulty, and optionally filters correspondences using monocular depth predictions before COLMAP reconstruction. We describe the implementation and an evaluation protocol. The supplied run records a mapper failure, so the proposed quality and coverage trade-offs remain hypotheses pending a successful controlled evaluation.\end{abstract}
+\section{Introduction}
+UAV surveys can provide repeated views of construction sites. Sparse reconstruction estimates camera poses and scene structure from image correspondences. A fixed matching policy may admit unreliable correspondences in difficult pairs. Our objective is to investigate whether a lightweight policy can improve correspondence quality while preserving sufficient graph connectivity for mapping.
+
+\section{Related work}
+COLMAP provides an incremental structure-from-motion back end [1]. SuperPoint detects and describes local features [2], while LightGlue matches local features using attention [3]. MiDaS estimates relative monocular depth [4]. These components provide the building blocks for the proposed front end.
+
+\section{Method}
+The pipeline begins with frame selection. Sharpness is measured by Laplacian variance on resized grayscale images. ORB matches to the last selected frame provide an overlap proxy. Blurry frames and frames exceeding the redundancy threshold are removed. Low-overlap frames are retained to allow a possible new flight leg. If fewer than three frames remain, the implementation falls back to the input set.
+
+
+SuperPoint extracts features on resized images. Candidate pairs are exhaustive for up to 30 selected images and use consecutive and skip-one pairs above that size. For each pair, the overlap score is the ORB match count divided by 100 and clipped to [0,1]. Blur severity for each image is 80 divided by 80 plus its nonnegative sharpness. Difficulty is half the sum of one minus overlap and the mean blur severity. The post-matching threshold is the base threshold plus 0.15 times difficulty, clipped to [0,1]. The default base threshold is 0.1.
+
+
+LightGlue correspondences below the pair threshold are removed. Optional MiDaS filtering compares independently normalized predictions at corresponding pixels. A relative difference above the configured threshold is rejected, with a minimum-match fallback that retains the lowest differences when enough matches exist. Features are converted to original image coordinates for COLMAP. Fundamental-matrix RANSAC provides geometric verification before incremental mapping.
+
+\section{Evaluation protocol}
+Compare the proposed front end with a matched SuperPoint and LightGlue baseline using identical images, camera settings and mapper settings. The included classical COLMAP baseline uses SIFT, so it cannot isolate the effect of adaptation. Add a matched learned baseline before making causal claims. Run ablations for frame selection, adaptive thresholds and depth filtering individually and jointly.
+
+
+Record the input and selected image counts, registered images divided by all input images, sparse point count, mean reprojection error, mean track length and wall time. Report failures and hardware, and keep the image selection and pair policy fixed where feasible. Use multiple sites or flights and report variation across runs. Without ground truth, reprojection error alone cannot establish metric accuracy.
+
+\section{Implementation and evidence}
+The Python implementation exposes configuration and command-line options for the dataset, device and depth ablation. Unit tests cover the threshold policy. The supplied archive contains a proposed-run mapper failure. A six-image CPU SIFT smoke test reached mapping but found no good initial pair and produced no sparse model. The revised implementation has not completed an end-to-end reconstruction in this preparation. No quantitative improvement is established by the available execution evidence.
+
+\section{Limitations}
+MiDaS predictions have per-image relative scale and shift. Direct comparison across views can reject valid correspondences, especially with camera motion. The minimum-match fallback does not guarantee graph connectivity. Frame selection can reduce coverage, and pair scoring adds computation. A stronger evaluation should examine depth alignment, graph connectivity, registration coverage and sensitivity to thresholds.
+
+\section{Conclusion}
+AeroFuse-SfM combines frame selection, a pair-dependent matching threshold and optional depth filtering in a configurable reconstruction front end. The next step is to validate the full pipeline against matched baselines and ablations on licensed aerial datasets before drawing conclusions about reconstruction quality.
+
+\begin{thebibliography}{4}
+\bibitem{ref1} J. L. Schonberger and J.-M. Frahm, Structure-from-Motion Revisited, CVPR, 2016.
+\bibitem{ref2} D. DeTone, T. Malisiewicz and A. Rabinovich, SuperPoint: Self-Supervised Interest Point Detection and Description, CVPR Workshops, 2018.
+\bibitem{ref3} P. Lindenberger, P.-E. Sarlin and M. Pollefeys, LightGlue: Local Feature Matching at Light Speed, ICCV, 2023.
+\bibitem{ref4} R. Ranftl et al., Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer, IEEE TPAMI, 2022.
+\end{thebibliography}
+\end{document}

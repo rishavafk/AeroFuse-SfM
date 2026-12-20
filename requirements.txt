@@ -1,0 +1,9 @@
+numpy
+opencv-python-headless
+tqdm
+tabulate
+matplotlib
+torch
+torchvision
+pycolmap==4.2.1
+git+https://github.com/cvg/LightGlue.git

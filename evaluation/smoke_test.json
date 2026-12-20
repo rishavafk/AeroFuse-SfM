@@ -1,0 +1,9 @@
+{
+  "purpose": "Pipeline smoke test, not a quality evaluation",
+  "pipeline": "SIFT baseline",
+  "backend": "pycolmap 4.2.1 CPU",
+  "input_images": 6,
+  "image_width_pixels": 1280,
+  "outcome": "No sparse reconstruction; no good initial image pair",
+  "proposed_pipeline_tested": false
+}
