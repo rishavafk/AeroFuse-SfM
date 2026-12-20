@@ -37,6 +37,9 @@ def parse_args():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--baseline-only", action="store_true", help="Run only baseline")
     mode.add_argument("--proposed-only", action="store_true", help="Run only proposed")
+    p.add_argument("--learned-baseline", action="store_true", help="Also run fixed SuperPoint/LightGlue without filtering")
+    p.add_argument("--no-frame-filter", action="store_true", help="Disable frame filtering in proposed run")
+    p.add_argument("--no-adaptive", action="store_true", help="Use a fixed matching threshold in proposed run")
     p.add_argument("--no-depth",       action="store_true", help="Disable depth filtering")
     p.add_argument("--gpu",            action="store_true", help="Use CUDA GPU")
     p.add_argument("--clean",          action="store_true", help="Delete existing workspace first")
@@ -150,6 +153,8 @@ def main():
                 max_keypoints=config.MAX_KEYPOINTS,
                 lightglue_threshold=config.LIGHTGLUE_THRESHOLD,
                 resize_max_dim=config.RESIZE_MAX_DIM,
+                use_frame_filter=not args.no_frame_filter,
+                adaptive_matching=not args.no_adaptive,
             )
             results["proposed"] = proposed_metrics
         except Exception as e:
@@ -157,6 +162,21 @@ def main():
             results["proposed"] = {"error": str(e), "pipeline": "proposed"}
 
         logger.info(f"Proposed wall time: {time.time() - t0:.1f}s")
+
+    if args.learned_baseline:
+        try:
+            learned = run_proposed(
+                image_paths=all_image_paths, workspace=config.WORKSPACE_DIR / "learned_baseline",
+                device=device, colmap_binary=config.COLMAP_BINARY,
+                camera_model=config.CAMERA_MODEL, single_camera=config.SINGLE_CAMERA,
+                use_depth_filter=False, use_frame_filter=False, adaptive_matching=False,
+                max_keypoints=config.MAX_KEYPOINTS, lightglue_threshold=config.LIGHTGLUE_THRESHOLD,
+                resize_max_dim=config.RESIZE_MAX_DIM)
+            learned["pipeline"] = "learned_baseline"
+            results["learned_baseline"] = learned
+        except Exception as e:
+            logger.error("Learned baseline failed: %s", e, exc_info=True)
+            results["learned_baseline"] = {"error": str(e), "pipeline": "learned_baseline"}
 
     # ── Save all results ──────────────────────────────────────────
     results_path = config.RESULTS_JSON

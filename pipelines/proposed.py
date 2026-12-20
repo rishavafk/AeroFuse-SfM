@@ -55,6 +55,8 @@ def run_proposed(
     max_keypoints: int = 2048,
     lightglue_threshold: float = 0.1,
     resize_max_dim: Optional[int] = 1024,
+    use_frame_filter: bool = True,
+    adaptive_matching: bool = True,
 ) -> dict:
     """
     Full proposed pipeline with adaptive frame selection,
@@ -82,12 +84,13 @@ def run_proposed(
     logger.info("=" * 50)
 
     with Timer("frame_selection") as t_sel:
-        selected_paths, sel_stats = select_frames(
-            image_paths=image_paths,
-            blur_threshold=blur_threshold,
-            min_overlap_matches=min_overlap_matches,
-            max_overlap_matches=max_overlap_matches,
-        )
+        if use_frame_filter:
+            selected_paths, sel_stats = select_frames(
+                image_paths=image_paths, blur_threshold=blur_threshold,
+                min_overlap_matches=min_overlap_matches, max_overlap_matches=max_overlap_matches)
+        else:
+            selected_paths = list(image_paths)
+            sel_stats = {"input_count": len(image_paths), "selected_count": len(image_paths), "disabled": True}
 
     if len(selected_paths) < 3:
         logger.warning(
@@ -166,7 +169,7 @@ def run_proposed(
     # Cache small grayscale images for pair difficulty estimation.
     gray_cache = {}
     sharpness = {}
-    for path in valid_paths:
+    for path in valid_paths if adaptive_matching else []:
         gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
         if gray is None:
             raise ValueError(f"Cannot read {path}")
@@ -190,8 +193,10 @@ def run_proposed(
             fa, fb = features[pa.name], features[pb.name]
 
             try:
-                overlap = compute_orb_matches(gray_cache[pa.name], gray_cache[pb.name])
-                threshold = pair_threshold(overlap, sharpness[pa.name], sharpness[pb.name], base=lightglue_threshold)
+                threshold = lightglue_threshold
+                if adaptive_matching:
+                    overlap = compute_orb_matches(gray_cache[pa.name], gray_cache[pb.name])
+                    threshold = pair_threshold(overlap, sharpness[pa.name], sharpness[pb.name], base=lightglue_threshold)
                 matches = matcher.match(fa, fb, threshold=threshold)
             except Exception as e:
                 logger.debug(f"  Match failed {pa.name}↔{pb.name}: {e}")
@@ -282,6 +287,8 @@ def run_proposed(
         "time_matching":         round(t_match.elapsed, 2),
         "time_mapper":           round(t_map.elapsed, 2),
         "depth_filtering_used":  use_depth_filter,
+        "adaptive_matching": adaptive_matching,
+        "frame_filter_enabled": use_frame_filter,
     }
 
     metrics = collect_metrics(

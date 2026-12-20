@@ -1,6 +1,6 @@
 # AeroFuse-SfM
 
-An experimental UAV construction-monitoring SfM front end with frame selection, pair-dependent LightGlue score thresholds and optional MiDaS filtering. COLMAP performs sparse reconstruction. The included classical baseline uses SIFT, so comparisons confound front-end family and adaptive policy.
+An experimental UAV construction-monitoring SfM front end with frame selection, pair-dependent LightGlue score thresholds and optional MiDaS filtering. COLMAP performs sparse reconstruction. The classical baseline uses SIFT, so comparisons against it confound front-end family and adaptive policy. Use `--learned-baseline` to additionally run fixed SuperPoint/LightGlue with frame and depth filtering disabled. Use `--no-frame-filter`, `--no-adaptive` and `--no-depth` for proposed-pipeline ablations.
 
 ## Setup
 
